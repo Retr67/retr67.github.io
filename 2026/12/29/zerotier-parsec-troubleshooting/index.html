@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222"><meta name="generator" content="Hexo 7.3.0">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha256-dABdfBfUoC8vJUBOwGVdm8L9qlMWaHTIfXt+7GnZCIo=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"retr67.github.io","root":"/","images":"/images","scheme":"Muse","darkmode":false,"version":"8.22.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"copycode":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js"></script>
+
+    <meta name="description" content="之前写过一篇远程本地多人游戏 ZeroTier + Parsec 教程。这次算是后续的排障复盘：远程串流最难排查的情况，不一定是完全连不上。这次遇到的是：直接使用 Parsec 可以进入电脑，但延迟很高；开启 ZeroTier 之后反而报错 -6023。好不容易连上，视频流又因丢包逐渐卡住，最后不再恢复。 最终解决问题分成了三步：先恢复 ZeroTier 隧道，再让 Parsec 的 UDP 握手">
+<meta property="og:type" content="article">
+<meta property="og:title" content="ZeroTier + Parsec 排障实录：从 -6023 到弱网串流不卡死">
+<meta property="og:url" content="https://retr67.github.io/2026/12/29/zerotier-parsec-troubleshooting/index.html">
+<meta property="og:site_name" content="Retr67的小站">
+<meta property="og:description" content="之前写过一篇远程本地多人游戏 ZeroTier + Parsec 教程。这次算是后续的排障复盘：远程串流最难排查的情况，不一定是完全连不上。这次遇到的是：直接使用 Parsec 可以进入电脑，但延迟很高；开启 ZeroTier 之后反而报错 -6023。好不容易连上，视频流又因丢包逐渐卡住，最后不再恢复。 最终解决问题分成了三步：先恢复 ZeroTier 隧道，再让 Parsec 的 UDP 握手">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-28T16:10:00.000Z">
+<meta property="article:modified_time" content="2026-12-28T16:16:15.596Z">
+<meta property="article:author" content="Retr67">
+<meta property="article:tag" content="技术">
+<meta property="article:tag" content="zeroTier">
+<meta property="article:tag" content="parsec">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://retr67.github.io/2026/12/29/zerotier-parsec-troubleshooting/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://retr67.github.io/2026/12/29/zerotier-parsec-troubleshooting/","path":"2026/12/29/zerotier-parsec-troubleshooting/","title":"ZeroTier + Parsec 排障实录：从 -6023 到弱网串流不卡死"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>ZeroTier + Parsec 排障实录：从 -6023 到弱网串流不卡死 | Retr67的小站</title>
+  
+
+
+
+
+
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Retr67的小站</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>标签</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E4%B8%8D%E8%A6%81%E6%8A%8A%E4%B8%89%E4%B8%AA%E9%97%AE%E9%A2%98%E6%B7%B7%E6%88%90%E4%B8%80%E4%B8%AA"><span class="nav-number">1.</span> <span class="nav-text">1. 不要把三个问题混成一个</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E5%85%88%E6%B5%8B%E5%9F%BA%E7%A1%80%E7%BD%91%E7%BB%9C%E5%92%8C%E8%99%9A%E6%8B%9F%E7%BD%91%E7%BB%9C"><span class="nav-number">2.</span> <span class="nav-text">2. 先测基础网络和虚拟网络</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E5%88%87%E6%8D%A2%E7%BD%91%E7%BB%9C%E5%90%8E%E5%87%BA%E7%8E%B0%E6%97%A7%E8%B7%AF%E5%BE%84%E6%AE%8B%E7%95%99"><span class="nav-number">3.</span> <span class="nav-text">3. 切换网络后出现旧路径残留</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#Android-%E7%9A%84%E4%B8%89%E4%B8%AA%E5%BC%80%E5%85%B3"><span class="nav-number">3.1.</span> <span class="nav-text">Android 的三个开关</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-ZeroTier-%E5%B7%B2%E9%80%9A%EF%BC%8C%E4%B8%BA%E4%BB%80%E4%B9%88-Parsec-%E4%BB%8D%E6%8A%A5-6023%EF%BC%9F"><span class="nav-number">4.</span> <span class="nav-text">4. ZeroTier 已通，为什么 Parsec 仍报 -6023？</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E7%9C%9F%E6%AD%A3%E4%BF%AE%E5%A4%8D%E8%BF%9E%E6%8E%A5%EF%BC%9A%E9%99%90%E5%88%B6%E8%8C%83%E5%9B%B4%E7%9A%84-Windows-UDP-%E5%85%A5%E7%AB%99%E8%A7%84%E5%88%99"><span class="nav-number">5.</span> <span class="nav-text">5. 真正修复连接：限制范围的 Windows UDP 入站规则</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E8%BF%9E%E6%8E%A5%E6%88%90%E5%8A%9F%EF%BC%8C%E5%8D%B4%E5%9C%A8%E4%B8%A2%E5%8C%85%E5%90%8E%E5%8D%A1%E6%AD%BB"><span class="nav-number">6.</span> <span class="nav-text">6. 连接成功，却在丢包后卡死</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E5%A6%82%E6%9E%9C%E4%BD%A0%E9%81%87%E5%88%B0%E7%9B%B8%E5%90%8C%E9%97%AE%E9%A2%98%EF%BC%8C%E5%8F%AF%E4%BB%A5%E6%8C%89%E8%BF%99%E4%B8%AA%E9%A1%BA%E5%BA%8F%E6%9D%A5"><span class="nav-number">7.</span> <span class="nav-text">7. 如果你遇到相同问题，可以按这个顺序来</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99"><span class="nav-number">8.</span> <span class="nav-text">参考资料</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">Retr67</p>
+  <div class="site-description" itemprop="description"></div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">60</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">128</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://retr67.github.io/2026/12/29/zerotier-parsec-troubleshooting/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Retr67">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Retr67的小站">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="ZeroTier + Parsec 排障实录：从 -6023 到弱网串流不卡死 | Retr67的小站">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          ZeroTier + Parsec 排障实录：从 -6023 到弱网串流不卡死
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+      
+
+      <time title="创建时间：2026-12-29 00:10:00 / 修改时间：00:16:15" itemprop="dateCreated datePublished" datetime="2026-12-29T00:10:00+08:00">2026-12-29</time>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>之前写过一篇<a href="/2026/06/25/%E8%BF%9C%E7%A8%8B%E6%9C%AC%E5%9C%B0%E5%A4%9A%E4%BA%BA%E6%B8%B8%E6%88%8FzeroTier-parsec/">远程本地多人游戏 ZeroTier + Parsec 教程</a>。这次算是后续的排障复盘：远程串流最难排查的情况，不一定是完全连不上。这次遇到的是：直接使用 Parsec 可以进入电脑，但延迟很高；开启 ZeroTier 之后反而报错 -6023。好不容易连上，视频流又因丢包逐渐卡住，最后不再恢复。</p>
+<p>最终解决问题分成了三步：<strong>先恢复 ZeroTier 隧道，再让 Parsec 的 UDP 握手确实走虚拟网卡，最后降低弱网串流负担。</strong> 这个案例的网络依然不完美，但实际远程画面由无法连接、易卡死变成了可以连续操作。</p>
+<span id="more"></span>
+
+<blockquote>
+<p>本文是一次实机排障记录。地址、设备身份、网络编号和本地路径已匿名化，示例地址不是实际设备地址。数据是短时测试结果，不是网络服务质量保证。</p>
+</blockquote>
+<h2 id="1-不要把三个问题混成一个"><a href="#1-不要把三个问题混成一个" class="headerlink" title="1. 不要把三个问题混成一个"></a>1. 不要把三个问题混成一个</h2><p>本次环境是 Windows 主机、Android 客户端、ZeroTier 私有网络和 Parsec。移动端外网使用另一台手机共享的热点。ZeroTier 两端使用 1.16.x 客户端。</p>
+<p>我把路径拆成三层：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">Parsec 视频/控制流</span><br><span class="line">        ↓</span><br><span class="line">ZeroTier 虚拟 IPv4（例如 10.147.20.10 ↔ 10.147.20.20）</span><br><span class="line">        ↓</span><br><span class="line">实际互联网（家庭宽带 ↔ 手机热点，可能通过 IPv4 或 IPv6）</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>虚拟 IP 能 ping 通，说明虚拟网络有一定连通性，但不代表 Parsec 的 UDP 流已经能握手。</li>
+<li>Parsec 能连上，也不代表链路质量足够支撑持续视频传输。</li>
+<li>ZeroTier 虚拟网使用 IPv4，不代表其加密数据包必须通过公网 IPv4 传输。</li>
+</ul>
+<p>这个区分直接决定后续应该查客户端、Windows 防火墙，还是底层网络。</p>
+<h2 id="2-先测基础网络和虚拟网络"><a href="#2-先测基础网络和虚拟网络" class="headerlink" title="2. 先测基础网络和虚拟网络"></a>2. 先测基础网络和虚拟网络</h2><p>在 Windows 上查看 ZeroTier 状态、网络和节点路径（管理员 PowerShell；按实际安装位置使用官方 CLI）：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">zerotier<span class="literal">-cli</span> info</span><br><span class="line">zerotier<span class="literal">-cli</span> listnetworks</span><br><span class="line">zerotier<span class="literal">-cli</span> peers</span><br></pre></td></tr></table></figure>
+
+<p>其中重点关注：</p>
+<ul>
+<li>网络是不是 <code>OK</code>，节点是不是 <code>ONLINE</code>；</li>
+<li>目标设备的节点是否在 peers 中；</li>
+<li><code>DIRECT</code> 是点对点连接，<code>RELAY</code> 是中转；</li>
+<li>即使显示 DIRECT，也要核对实际路径和最近接收流量，旧路径并不等于当前可达。</li>
+</ul>
+<p>在 Android 终端和 Windows 分别 ping 对端的虚拟 IP。以下地址均为示例：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># Android 测 Windows 的 ZeroTier 地址</span></span><br><span class="line">ping -c 30 10.147.20.10</span><br></pre></td></tr></table></figure>
+
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># Windows 测 Android 的 ZeroTier 地址</span></span><br><span class="line">ping <span class="literal">-n</span> <span class="number">30</span> <span class="number">10.147</span>.<span class="number">20.20</span></span><br></pre></td></tr></table></figure>
+
+<p>同时测手机当前热点的网关及公网地址，作为对照：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">ping -c 20 192.168.50.1  <span class="comment"># 网关示例地址，请以实际网关为准</span></span><br><span class="line">ping -c 20 223.5.5.5</span><br></pre></td></tr></table></figure>
+
+<p>不要只看平均 RTT，丢包率、最大延迟以及连续超时同样重要。Windows 的“目标主机不可达”也不是正常的 echo reply，不应该计成有效回包。</p>
+<h2 id="3-切换网络后出现旧路径残留"><a href="#3-切换网络后出现旧路径残留" class="headerlink" title="3. 切换网络后出现旧路径残留"></a>3. 切换网络后出现旧路径残留</h2><p>同一家庭网络中的虚拟 ping 曾经全部超时。关闭再开启 Android 上现有的 ZeroTier 网络（不退出网络、不删除身份、不重装 App）后，再测出现双向零丢包，移动端到主机平均约 20–25ms，节点也由中转&#x2F;不可用变为局域网 DIRECT。</p>
+<p>但从家庭 Wi-Fi 切换到手机热点时，Windows 节点列表一度仍显示手机的旧局域网地址，同时最近接收时间不断增长。两端虚拟 ping 都没有有效回复。重新连接手机上的 ZeroTier，等待虚拟地址重新配置完成之后，隧道才恢复回包，并在本次外网样本中确认底层选择了公网 IPv6 DIRECT。</p>
+<p>这说明：<strong>切换物理网络后，旧路径可能暂时未刷新。一次有针对性的重连可以恢复连通性。</strong></p>
+<p>我也做了同一热点的链路对照：</p>
+<table>
+<thead>
+<tr>
+<th>测试项目</th>
+<th align="right">代表性结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>家庭局域网：ZeroTier 重连后</td>
+<td align="right">约 24ms，0% 丢包</td>
+</tr>
+<tr>
+<td>手机热点：ZeroTier 刚切网、旧路径未刷新</td>
+<td align="right">100% 丢包</td>
+</tr>
+<tr>
+<td>手机热点：ZeroTier 重连后</td>
+<td align="right">约 325ms，27% 丢包</td>
+</tr>
+<tr>
+<td>手机直 ping 自建 Moon 的公网 IPv4</td>
+<td align="right">约 451ms，20% 丢包</td>
+</tr>
+<tr>
+<td>Windows 直 ping 同一个 Moon</td>
+<td align="right">约 32ms，0% 丢包</td>
+</tr>
+<tr>
+<td>手机 ping 热点本身的网关</td>
+<td align="right">多次出现数百毫秒乃至超过一秒的延迟</td>
+</tr>
+</tbody></table>
+<p>自建 Moon 本身在此次检查中正常在线，主机与它的连接正常。既然手机已经建立实际公网 IPv6 直连，而且到 Moon 的 IPv4 链路同样不稳定，就没有理由盲目替换根配置、强制中转或者重新部署 Moon。那可能增加一段路径，并不能修好热点的基础丢包。</p>
+<p>在改网络设置前，务必先确认问题是在局域网、运营商上游、UDP 穿透还是自己的网络配置。</p>
+<h3 id="Android-的三个开关"><a href="#Android-的三个开关" class="headerlink" title="Android 的三个开关"></a>Android 的三个开关</h3><p>官方 Android 客户端中有三个容易误解的选项：</p>
+<ul>
+<li><strong>Allow mobile data</strong>：允许使用手机自身的蜂窝网络，不等于更改热点或运营商的通信质量。</li>
+<li><strong>Disable IPv6</strong>：本次实测重新连接后，虚拟网络仍可通过底层公网 IPv6 DIRECT 传输，所以不能把这个开关当作强制底层 IPv4 的工具。</li>
+<li><strong>Disable connectivity check</strong>：跳过连接前的网络可用性检测，不能降低真实延迟。</li>
+</ul>
+<p>三项开启并重连前后，本次隧道平均都约 389ms、丢包约 13%，没有显著改善。</p>
+<p>Windows 上也不要为了让 Parsec 走 ZeroTier，盲目开启 Allow Default Route Override、Allow Global IPs 或 Allow DNS Configuration。远程桌面只需要两端能使用现有的虚拟地址，不需要把整个互联网流量、DNS 或公网路由搬进虚拟网络。</p>
+<h2 id="4-ZeroTier-已通，为什么-Parsec-仍报-6023？"><a href="#4-ZeroTier-已通，为什么-Parsec-仍报-6023？" class="headerlink" title="4. ZeroTier 已通，为什么 Parsec 仍报 -6023？"></a>4. ZeroTier 已通，为什么 Parsec 仍报 -6023？</h2><p>最有价值的一步是检查<strong>两端的 Parsec 日志</strong>。主机报 <code>-6023 / -11010</code>：Parsec 的 P2P 协商没有完成，次级错误与 UPnP 反馈有关。这个错误本身并不能证明是 ZeroTier 的中转服务器出了故障。</p>
+<p>按照 Parsec 官方的 <a target="_blank" rel="noopener" href="https://support.parsec.app/hc/en-us/articles/32381869150868-Using-a-VPN-ZeroTier-to-Connect-on-Parsec">ZeroTier 使用指南</a>，Windows 的 ZeroTier IPv4 网卡应具有更高的优先级。我确认当时 ZeroTier 的接口跃点数（Interface metric）已经是 1，物理以太网是 25，所以没有继续盲调。</p>
+<p>Windows 主机的默认日志没有列出失败的全部候选路径，可以临时使用 Parsec 官方的 <code>app_log_level=3</code> 获得更多信息，测试结束后恢复默认级别。</p>
+<p>Android 已开启 USB 调试时，也可以仅查看 Parsec 自身进程的日志（不要分享完整 logcat 或登录信息）：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># 从已授权的 Android USB 连接读取 Parsec 自身进程</span></span><br><span class="line">adb shell pidof tv.parsec.client</span><br><span class="line">adb logcat <span class="literal">-d</span> <span class="literal">--pid</span>=<span class="number">12345</span> <span class="comment"># 示例 PID，请替换为上一步实际进程 ID</span></span><br></pre></td></tr></table></figure>
+
+<p>本次日志终于明确地显示：手机把自己的 ZeroTier 虚拟地址提交给 Parsec，也收到了 Windows ZeroTier 地址作为 LAN candidate。只是握手依然没完成。</p>
+<p>这排除了“Parsec 根本没有识别 ZeroTier”的假设。</p>
+<h2 id="5-真正修复连接：限制范围的-Windows-UDP-入站规则"><a href="#5-真正修复连接：限制范围的-Windows-UDP-入站规则" class="headerlink" title="5. 真正修复连接：限制范围的 Windows UDP 入站规则"></a>5. 真正修复连接：限制范围的 Windows UDP 入站规则</h2><p>继续检查 Windows 的网络类别和防火墙：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">Get-NetConnectionProfile</span></span><br><span class="line"><span class="built_in">Get-NetFirewallProfile</span> <span class="literal">-Name</span> Public</span><br><span class="line"><span class="built_in">Get-NetIPInterface</span> <span class="literal">-AddressFamily</span> IPv4 | <span class="built_in">Sort-Object</span> InterfaceMetric</span><br></pre></td></tr></table></figure>
+
+<p>本次 ZeroTier 虚拟网卡被归为 Public（公用网络），其默认入站策略为 Block。没有检出 Parsec 程序的专用允许规则。</p>
+<p>因此我添加的不是“关闭防火墙”，而是<strong>一条只允许已授权手机通过指定 ZeroTier 网卡访问 Parsec 的 UDP 入站规则</strong>。不打开公网端口，不改变网络类型，不允许整个局域网访问任意程序。</p>
+<p>以下是管理员 PowerShell 示例，请务必把地址替换成自己的网络中已授权的两台设备的虚拟 IPv4，并确认 Parsec 的真实安装路径和当前网络类别。此示例针对 Public 网络；如果本机 ZeroTier 是其他类别，应使用所确认的实际类别。</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br></pre></td><td class="code"><pre><span class="line"><span class="variable">$hostZT</span>   = <span class="string">&#x27;10.147.20.10&#x27;</span>   <span class="comment"># 示例：Windows ZeroTier IPv4</span></span><br><span class="line"><span class="variable">$clientZT</span> = <span class="string">&#x27;10.147.20.20&#x27;</span>   <span class="comment"># 示例：受信任手机 ZeroTier IPv4</span></span><br><span class="line"><span class="variable">$program</span>  = <span class="string">&#x27;C:\Program Files\Parsec\parsecd.exe&#x27;</span> <span class="comment"># 按实际安装位置修改</span></span><br><span class="line"><span class="variable">$ruleName</span> = <span class="string">&#x27;Parsec-ZeroTier-TrustedClient-UDP-In&#x27;</span></span><br><span class="line"></span><br><span class="line"><span class="variable">$zt</span> = <span class="built_in">Get-NetIPAddress</span> <span class="literal">-IPAddress</span> <span class="variable">$hostZT</span> <span class="literal">-AddressFamily</span> IPv4 <span class="literal">-ErrorAction</span> Stop</span><br><span class="line"><span class="keyword">if</span> (<span class="selector-tag">@</span>(<span class="variable">$zt</span>).Count <span class="operator">-ne</span> <span class="number">1</span> <span class="operator">-or</span> <span class="variable">$zt</span>.InterfaceAlias <span class="operator">-notlike</span> <span class="string">&#x27;ZeroTier*&#x27;</span>) &#123;</span><br><span class="line">    <span class="keyword">throw</span> <span class="string">&#x27;未确认唯一的 ZeroTier 网卡，停止。&#x27;</span></span><br><span class="line">&#125;</span><br><span class="line"><span class="keyword">if</span> (<span class="operator">-not</span> (<span class="built_in">Test-Path</span> <span class="literal">-LiteralPath</span> <span class="variable">$program</span>)) &#123;</span><br><span class="line">    <span class="keyword">throw</span> <span class="string">&#x27;Parsec 程序路径错误，停止。&#x27;</span></span><br><span class="line">&#125;</span><br><span class="line"><span class="keyword">if</span> (<span class="built_in">Get-NetFirewallRule</span> <span class="literal">-Name</span> <span class="variable">$ruleName</span> <span class="literal">-ErrorAction</span> SilentlyContinue) &#123;</span><br><span class="line">    <span class="keyword">throw</span> <span class="string">&#x27;已存在同名规则，停止。&#x27;</span></span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment"># ZeroTier 网卡名称常包含 [网络ID]；按原名直接传入可能被当作通配符。</span></span><br><span class="line"><span class="variable">$interface</span> = [<span class="type">System.Management.Automation.WildcardPattern</span>]::Escape(<span class="variable">$zt</span>.InterfaceAlias)</span><br><span class="line"></span><br><span class="line"><span class="built_in">New-NetFirewallRule</span> <span class="literal">-Name</span> <span class="variable">$ruleName</span> `</span><br><span class="line">    <span class="literal">-DisplayName</span> <span class="string">&#x27;Parsec ZeroTier - trusted client UDP only&#x27;</span> `</span><br><span class="line">    <span class="literal">-Direction</span> Inbound <span class="literal">-Action</span> Allow <span class="literal">-Profile</span> Public `</span><br><span class="line">    <span class="literal">-Program</span> <span class="variable">$program</span> <span class="literal">-Protocol</span> UDP `</span><br><span class="line">    <span class="literal">-LocalAddress</span> <span class="variable">$hostZT</span> <span class="literal">-RemoteAddress</span> <span class="variable">$clientZT</span> `</span><br><span class="line">    <span class="literal">-InterfaceAlias</span> <span class="variable">$interface</span> <span class="literal">-Enabled</span> True</span><br><span class="line"></span><br><span class="line"><span class="comment"># 核实规则的实际范围</span></span><br><span class="line"><span class="variable">$r</span> = <span class="built_in">Get-NetFirewallRule</span> <span class="literal">-Name</span> <span class="variable">$ruleName</span></span><br><span class="line"><span class="variable">$r</span> | <span class="built_in">Get-NetFirewallApplicationFilter</span></span><br><span class="line"><span class="variable">$r</span> | <span class="built_in">Get-NetFirewallAddressFilter</span></span><br><span class="line"><span class="variable">$r</span> | <span class="built_in">Get-NetFirewallInterfaceFilter</span></span><br><span class="line"><span class="variable">$r</span> | <span class="built_in">Get-NetFirewallPortFilter</span></span><br></pre></td></tr></table></figure>
+
+<p>这里没有指定固定的本地 UDP 端口，是因为 Parsec 默认可为连接选择不同的 UDP 端口。规则仍严格限定程序、网卡、源&#x2F;目的私有虚拟地址、协议和网络类别。如果你使用了固定端口，也可以进一步限定端口范围。</p>
+<p>如需撤销自己的这条规则，可以在管理员 PowerShell 中按上述确切名称删除：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">Remove-NetFirewallRule</span> <span class="literal">-Name</span> <span class="string">&#x27;Parsec-ZeroTier-TrustedClient-UDP-In&#x27;</span></span><br></pre></td></tr></table></figure>
+
+<p><strong>不要复制别人的实际虚拟地址，不要把 RemoteAddress 改成 Any，也不要为了测试而关闭整个防火墙。</strong></p>
+<p>防火墙规则建立成功后，再打开手机上的 ZeroTier，重新连接 Parsec。这次主机日志确认 <code>connected</code>，BUD 网络对端明确是手机的 ZeroTier IP，而不是它的公网地址。手机也确实显示了远程桌面。</p>
+<h2 id="6-连接成功，却在丢包后卡死"><a href="#6-连接成功，却在丢包后卡死" class="headerlink" title="6. 连接成功，却在丢包后卡死"></a>6. 连接成功，却在丢包后卡死</h2><p>连接问题解决后，还有一个实际使用的问题：画面刚开始正常，丢包后逐渐卡住，无法自行恢复。</p>
+<p>观察 Parsec 主机的原生日志：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">FPS:..., L:..., B:..., N:...</span><br></pre></td></tr></table></figure>
+
+<p>根据 <a target="_blank" rel="noopener" href="https://support.parsec.app/hc/en-us/articles/32381603663636-Stream-Overlay-Stats-and-Logging">Parsec 官方统计说明</a>，N 依次代表慢速重传、快速重传和拥塞事件，且为累计值。L 是编码与抓帧延迟，B 是实际码率及其上限。</p>
+<p>原始串流不到两分钟累计超过 3600 次快速重传和 77 次慢速重传，随后日志显示客户端进入 dormant。与此同时，主机编码时间约 3ms。说明网络重传非常严重，不能简单归咎于显卡编码能力；单次抓屏初始化错误也不能解释之前持续累积的网络重传。</p>
+<p>这时我发现主机已经把码率限制在 3Mbps、帧率 30FPS，但开着 Constant FPS：静态画面也持续推送帧。</p>
+<p>最终只调整两项，保留原有分辨率和帧率：</p>
+<table>
+<thead>
+<tr>
+<th>主机设置</th>
+<th align="right">测试前</th>
+<th align="right">测试后</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Bandwidth Limit</td>
+<td align="right">3Mbps</td>
+<td align="right">2Mbps（高级配置实测接受）</td>
+</tr>
+<tr>
+<td>Constant FPS</td>
+<td align="right">开启</td>
+<td align="right">关闭</td>
+</tr>
+<tr>
+<td>目标帧率</td>
+<td align="right">30FPS</td>
+<td align="right">30FPS，不变</td>
+</tr>
+<tr>
+<td>分辨率</td>
+<td align="right">原有设置</td>
+<td align="right">不变</td>
+</tr>
+</tbody></table>
+<p>Parsec 高级配置文件相应设置为：</p>
+<figure class="highlight ini"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="attr">encoder_bitrate</span>=<span class="number">2</span></span><br><span class="line"><span class="attr">host_full_fps</span>=<span class="literal">false</span></span><br></pre></td></tr></table></figure>
+
+<p>按照 <a target="_blank" rel="noopener" href="https://support.parsec.app/hc/en-us/articles/32381443626516-All-Advanced-Configuration-Options">Parsec 官方的高级配置说明</a> 修改前备份当前配置，并在重新连接前重启 Parsec。具体可接受的设置值可能随版本而变。如果客户端或界面不接受 2Mbps，先使用它提供的最小合理值测试即可。</p>
+<p>再次连接后观察到，近两分钟没有复现 dormant 或断开，之后连续近七分钟依旧保持连接；实际操作中也没有再发生彻底卡死。</p>
+<p>需要强调：<strong>重传仍然存在</strong>。这两项调整没有凭空消除运营商、热点或无线链路的丢包，它只是降低持续串流的压力，让远程操作在不理想的网络下更可用。不能将这个短时测试结果保证为其他网络或其他设备的通用稳定性结论。</p>
+<h2 id="7-如果你遇到相同问题，可以按这个顺序来"><a href="#7-如果你遇到相同问题，可以按这个顺序来" class="headerlink" title="7. 如果你遇到相同问题，可以按这个顺序来"></a>7. 如果你遇到相同问题，可以按这个顺序来</h2><ol>
+<li>先在家庭局域网内确认 ZeroTier 双向连通。</li>
+<li>切换外网后复测虚拟 IP、热点网关和公网，必要时重连 ZeroTier 并等地址配置完成。</li>
+<li>查看节点列表和真实路径，不把 DIRECT、RELAY 或 IPv4&#x2F;IPv6 混成一件事。</li>
+<li>Parsec 报 -6023 时，检查其错误码、接口优先级和日志中的候选地址。</li>
+<li>仅在证据支持时给防火墙添加狭窄的允许规则，并再次通过真实对端 IP 验证 Parsec 经虚拟网连接。</li>
+<li>连接成功但视频冻结，检查重传、拥塞、抓帧与编解码延迟；弱网先降低码率、关闭不必要的恒定推帧。</li>
+<li>保留安全配置和原始设置的回退方式。若热点自身抖动严重，优先比较另一条外网或使用更稳定的网络，不要盲目替换服务器或关闭安全防护。</li>
+</ol>
+<p>这次排查最重要的经验是：<strong>不要把“创建 VPN”“成功建立远程会话”和“串流稳定”当成同一个问题。</strong> 逐层验证，才能找到真正有效、且不会扩大暴露面的修改。</p>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><ul>
+<li><a target="_blank" rel="noopener" href="https://docs.zerotier.com/config/">ZeroTier：客户端配置</a></li>
+<li><a target="_blank" rel="noopener" href="https://docs.zerotier.com/faq/connectionissues/">ZeroTier：网络连接问题</a></li>
+<li><a target="_blank" rel="noopener" href="https://support.parsec.app/hc/en-us/articles/32381869150868-Using-a-VPN-ZeroTier-to-Connect-on-Parsec">Parsec：使用 ZeroTier 进行连接</a></li>
+<li><a target="_blank" rel="noopener" href="https://support.parsec.app/hc/en-us/articles/32381913636244-Error-Codes-6023-and-6024-Unable-to-Negotiate-a-Successful-Connection-Home-Networks">Parsec：-6023&#x2F;-6024 家庭网络排障</a></li>
+<li><a target="_blank" rel="noopener" href="https://support.parsec.app/hc/en-us/articles/32381603663636-Stream-Overlay-Stats-and-Logging">Parsec：串流统计与日志</a></li>
+<li><a target="_blank" rel="noopener" href="https://support.parsec.app/hc/en-us/articles/32381352822804-Troubleshooting-Lag-Latency-and-Quality-Issues">Parsec：延迟、卡顿及画质问题</a></li>
+<li><a target="_blank" rel="noopener" href="https://learn.microsoft.com/en-us/powershell/module/netsecurity/new-netfirewallrule">Microsoft：New-NetFirewallRule</a></li>
+</ul>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E6%8A%80%E6%9C%AF/" rel="tag"># 技术</a>
+              <a href="/tags/zeroTier/" rel="tag"># zeroTier</a>
+              <a href="/tags/parsec/" rel="tag"># parsec</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/09/10/%E8%8B%B9%E6%9E%9C11%E8%87%AA%E5%B7%B1%E6%9B%B4%E6%8D%A2%E5%B1%8F%E5%B9%95%E6%84%9F%E5%8F%97/" rel="prev" title="苹果11自己更换屏幕感受">
+                  <i class="fa fa-angle-left"></i> 苹果11自己更换屏幕感受
+                </a>
+            </div>
+            <div class="post-nav-item">
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">Retr67</span>
+  </div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/muse/" rel="noopener" target="_blank">NexT.Muse</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js" integrity="sha256-XL2inqUJaslATFnHdJOi9GfQ60on8Wx1C2H8DYiN1xY=" crossorigin="anonymous"></script>
+<script src="/js/comments.js"></script><script src="/js/utils.js"></script><script src="/js/motion.js"></script><script src="/js/sidebar.js"></script><script src="/js/next-boot.js"></script>
+
+  
+
+
+
+
+
+
+  
+
+
+
+
+
+</body>
+</html>
