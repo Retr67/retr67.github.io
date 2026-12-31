@@ -1,3 +1,4 @@
+https://retr67.github.io/2026/12/31/moonlight-starry-night-ai-dev-diary/
 https://retr67.github.io/2026/12/29/zerotier-parsec-troubleshooting/
 https://retr67.github.io/2026/09/10/%E8%8B%B9%E6%9E%9C11%E8%87%AA%E5%B7%B1%E6%9B%B4%E6%8D%A2%E5%B1%8F%E5%B9%95%E6%84%9F%E5%8F%97/
 https://retr67.github.io/2025/02/19/%E6%B8%B8%E6%88%8F%E8%AE%BE%E8%AE%A1%E6%80%9D%E8%B7%AF/
@@ -188,3 +189,6 @@ https://retr67.github.io/tags/%E5%8A%A8%E6%89%8B/
 https://retr67.github.io/tags/%E5%B1%8F%E5%B9%95/
 https://retr67.github.io/tags/%E6%9B%B4%E6%8D%A2%E5%B1%8F%E5%B9%95/
 https://retr67.github.io/tags/%E6%89%8B%E5%B7%A5/
+https://retr67.github.io/tags/AI/
+https://retr67.github.io/tags/Godot/
+https://retr67.github.io/tags/%E5%BC%80%E5%8F%91%E6%97%A5%E8%AE%B0/
